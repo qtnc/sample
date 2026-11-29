@@ -668,18 +668,20 @@ worker->submit([=, &encoder, &item, &app](){
 println("Saving {}...", file);
 DWORD source = loadFileOrURL(item.file, false, true);
 if (!source) return;
+const int bufferLength = 65536;
 DWORD encoderHandle = encoder.startEncoderFile(item, source, file);
+int read=0;
+QWORD length = BASS_ChannelGetLength(source, BASS_POS_BYTE);
 auto lastSlash = file.find_last_of("/\\");
-int read=0, length = BASS_ChannelGetLength(source, BASS_POS_BYTE);
 string sFile = file.substr(lastSlash==string::npos? 0 : lastSlash+1);
-unique_ptr<char[]> buffer = make_unique<char[]>(65536);
-win->openProgress(format(translate("Saving"), sFile), format(translate("Saving"), sFile), length);
-for (int count=0; count<length; ) {
-read = BASS_ChannelGetData(source, &buffer[0], 65536);
+unique_ptr<char[]> buffer = make_unique<char[]>(bufferLength);
+win->openProgress(format(translate("Saving"), sFile), format(translate("Saving"), sFile), 10000);
+for (QWORD count=0; count<length; ) {
+read = BASS_ChannelGetData(source, &buffer[0], bufferLength);
 if (read<0 || win->isProgressCancelled()) break;
 count += read;
 win->setProgressTitle(format(translate("SavingWP"), sFile, static_cast<int>(100.0 * count / length)));
-win->updateProgress(count);
+win->updateProgress(static_cast<int>(10000.0 * count / length));
 }
 win->closeProgress();
 BASS_StreamFree(source);

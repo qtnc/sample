@@ -138,7 +138,7 @@ cmd.AddParam(wxEmptyString, wxCMD_LINE_VAL_STRING, wxCMD_LINE_PARAM_MULTIPLE | w
 }
 
 bool App::OnCmdLineParsed (wxCmdLineParser& cmd) {
-for (int i=0, n=cmd.GetParamCount(); i<n; i++) openFileOrURL(U(cmd.GetParam(i)));
+for (int i=0, n=cmd.GetParamCount(); i<n; i++) openFileOrURL(UFN(cmd.GetParam(i)));
 return true;
 }
 

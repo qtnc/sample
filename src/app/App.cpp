@@ -668,6 +668,8 @@ worker->submit([=, &encoder, &item, &app](){
 println("Saving {}...", file);
 DWORD source = loadFileOrURL(item.file, false, true);
 if (!source) return;
+source = encoder.transformSource(source);
+if (!source) return;
 const int bufferLength = 65536;
 DWORD encoderHandle = encoder.startEncoderFile(item, source, file);
 int read=0;

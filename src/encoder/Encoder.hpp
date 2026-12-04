@@ -12,6 +12,7 @@ void encAddAll ();
 struct Encoder {
 std::string name, extension, mimetype;
 Encoder (const std::string& nam, const std::string& ext, const std::string& mt): name(nam), extension(ext), mimetype(mt)  {}
+virtual DWORD transformSource (DWORD source) { return source; }
 virtual DWORD startEncoderFile (PlaylistItem& item, DWORD input, const std::string& file) = 0;
 virtual DWORD startEncoderStream (DWORD inputMix) = 0;
 virtual bool hasFormatDialog () { return false; }

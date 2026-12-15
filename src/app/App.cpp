@@ -138,7 +138,7 @@ cmd.AddParam(wxEmptyString, wxCMD_LINE_VAL_STRING, wxCMD_LINE_PARAM_MULTIPLE | w
 }
 
 bool App::OnCmdLineParsed (wxCmdLineParser& cmd) {
-for (int i=0, n=cmd.GetParamCount(); i<n; i++) openFileOrURL(UFN(cmd.GetParam(i)));
+for (int i=0, n=cmd.GetParamCount(); i<n; i++) openFileOrURL(U(cmd.GetParam(i)));
 return true;
 }
 
@@ -312,7 +312,7 @@ if (pVsti!=loadedPlugins.end()) pVsti->enabled = useMidiVsti;
 std::stable_sort(loadedPlugins.begin(), loadedPlugins.end(), [&](auto& p1, auto& p2){ return p1.priority<p2.priority; });
 for (int i=0, n=loadedPlugins.size(); i<n; i++) {
 auto& plugin = loadedPlugins[i];
-plugin.plugin = BASS_PluginLoad(U(plugin.name).c_str(), 0);
+plugin.plugin = BASS_PluginLoad(reinterpret_cast<const char*>(plugin.name.wc_str()), BASS_UNICODE);
 println("Plugin {}, loaded={}, enabled={}, priority={}, error={}", U(plugin.name), !!plugin.plugin, plugin.enabled, plugin.priority, BASS_ErrorGetCode());
 if (!plugin.plugin) continue;
 BASS_PluginEnable(plugin.plugin, plugin.enabled);
@@ -370,7 +370,7 @@ DWORD flags =
 | (toml::find_or(sf, "nolimits", false)? BASS_MIDI_FONT_NOLIMITS : 0)
 | (toml::find_or(sf, "norampin", false)? BASS_MIDI_FONT_NORAMPIN : 0)
 | (toml::find_or(sf, "mmap", false)? BASS_MIDI_FONT_MMAP : 0);
-auto font = BASS_MIDI_FontInit(file.c_str(), flags);
+auto font = BASS_MIDI_FontInit(W(file).c_str(), flags | BASS_UNICODE);
 if (!font) continue;
 
 int spreset = toml::find_or(sf, "spreset", -1);
@@ -525,7 +525,7 @@ return 0;
 
 DWORD App::loadFile (const std::string& file, bool loop, bool decode) {
 DWORD flags = (loop? BASS_SAMPLE_LOOP : 0) | (decode? BASS_STREAM_DECODE : BASS_STREAM_AUTOFREE);
-DWORD stream = BASS_StreamCreateFile(false, file.c_str(), 0, 0, flags | BASS_STREAM_PRESCAN);
+DWORD stream = BASS_StreamCreateFile(false, W(file).c_str(), 0, 0, flags | BASS_STREAM_PRESCAN | BASS_UNICODE);
 if (!stream) stream = loadUsingLoaders(file, flags, LF_FILE);
 return stream;
 }

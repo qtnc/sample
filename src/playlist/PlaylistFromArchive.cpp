@@ -1,6 +1,6 @@
 #include "Playlist.hpp"
 #include "../common/stringUtils.hpp"
-//#include "../common/WXWidgets.hpp"
+#include "../common/WXWidgets.hpp"
 //#include <wx/wfstream.h>
 #include "archive.h"
 #include "archive_entry.h"
@@ -20,7 +20,7 @@ auto ar = archive_ptr(archive_read_new(), &archive_read_free);
 if (!ar) return false;
 if (archive_read_support_format_all(ar.get())) return false;
 if (archive_read_support_filter_all(ar.get())) return false;
-if (archive_read_open_filename(ar.get(), archiveName.c_str(), 16384)) return false;
+if (archive_read_open_filename_w(ar.get(), W(archiveName).c_str(), 16384)) return false;
 return true;
 }
 virtual bool load (Playlist& list, const string& archiveName) {
@@ -29,7 +29,7 @@ auto ar = archive_ptr(archive_read_new(), &archive_read_free);
 if (!ar) return false;
 if (archive_read_support_format_all(ar.get())) return false;
 if (archive_read_support_filter_all(ar.get())) return false;
-if (archive_read_open_filename(ar.get(), archiveName.c_str(), 16384)) return false;
+if (archive_read_open_filename_w(ar.get(), W(archiveName).c_str(), 16384)) return false;
 while (!archive_read_next_header(ar.get(), &entry)) {
 if (!entry) break;
 auto name = archive_entry_pathname_utf8(entry);

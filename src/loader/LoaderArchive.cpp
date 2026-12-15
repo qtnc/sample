@@ -1,5 +1,6 @@
 #include "Loader.hpp"
 #include "../common/stringUtils.hpp"
+#include "../common/WXWidgets.hpp"
 #include "archive.h"
 #include "archive_entry.h"
 #include<memory>
@@ -56,7 +57,7 @@ long long size = -1;
 if (!ar) return 0;
 if (archive_read_support_format_all(ar.get())) return 0;
 if (archive_read_support_filter_all(ar.get())) return 0;
-if (archive_read_open_filename(ar.get(), archiveName.c_str(), 16384)) return 0;
+if (archive_read_open_filename_w(ar.get(), W(archiveName).c_str(), 16384)) return 0;
 
 while (!archive_read_next_header(ar.get(), &entry)) {
 if (!entry) break;

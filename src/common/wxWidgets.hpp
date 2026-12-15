@@ -25,12 +25,14 @@ inline std::string U (const wxString& s) {
 return s.ToStdString(wxConvUTF8);
 }
 
-inline std::string UFN (const wxString& s) {
-return s.ToStdString(*wxConvFileName);
-}
-
 inline wxString U (const std::string& s) {
 return wxString(s.data(), wxConvUTF8, s.size());
+}
+
+// Paths are kept as UTF-8 std::string everywhere. On Windows, BASS and libarchive read char* paths
+// in the ANSI code page, so hand them UTF-16 (with BASS_UNICODE for BASS) through this helper.
+inline std::wstring W (const std::string& s) {
+return U(s).ToStdWstring();
 }
 
 inline wxString U (const char* s) {

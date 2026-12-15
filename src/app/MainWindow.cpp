@@ -343,7 +343,7 @@ OnOpenFileDlg(true);
 static void openFileUpdatePreview (wxFileDialog* fd) {
 App& app = wxGetApp();
 auto& curFile = app.curPreviewFile;
-string newFile = UFN(fd->GetCurrentlySelectedFilename());
+string newFile = U(fd->GetCurrentlySelectedFilename());
 if (newFile.size() && newFile!=curFile) {
 app.stopPreview();
 app.win->setTimeout(1000, [=,&app]()mutable{
@@ -414,7 +414,7 @@ if (wxID_OK==fd.ShowModal()) {
 wxArrayString files;
 fd.GetPaths(files);
 if (!append) app.playlist.clear();
-for (auto& file: files) app.openFileOrURL(UFN(file));
+for (auto& file: files) app.openFileOrURL(U(file));
 }
 if (otherTimer->IsRunning()) otherTimer->Stop();
 app.stopPreview();
@@ -434,7 +434,7 @@ wxDirDialog dd(this, U(translate("OpenDirDlg")), wxEmptyString, wxDD_DIR_MUST_EX
 wxLogNull logNull;
 if (dd.ShowModal()==wxID_OK) {
 if (!append) app.playlist.clear();
-app.openFileOrURL(UFN(dd.GetPath()));
+app.openFileOrURL(U(dd.GetPath()));
 }}
 
 void MainWindow::OnOpenURL (wxCommandEvent& e) {
@@ -463,10 +463,10 @@ usableFormats.push_back(format);
 filters.push_back(fmt::format("{} ({})", format->name, format->extension));
 filters.push_back(format->extension);
 }
-wxFileDialog fd(this, U(translate("SavePlaylistDlg")), wxEmptyString, UFN(app.playlist.file), U(join(filters, "|")), wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
+wxFileDialog fd(this, U(translate("SavePlaylistDlg")), wxEmptyString, U(app.playlist.file), U(join(filters, "|")), wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
 fd.SetFilterIndex(filterIndex);
 if (wxID_OK!=fd.ShowModal()) return;
-string file = UFN(fd.GetPath());
+string file = U(fd.GetPath());
 filterIndex = fd.GetFilterIndex();
 auto& format = usableFormats[filterIndex];
 if (!format->checkWrite(file) || !format->save(app.playlist, file)) {
@@ -487,7 +487,7 @@ filters.push_back("*." + encoder->extension);
 wxFileDialog fd(this, U(translate("SaveFileDlg")), wxEmptyString, wxEmptyString, U(join(filters, "|")), wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
 fd.SetExtraControlCreator(createSaveFilePanel);
 if (wxID_OK!=fd.ShowModal()) return;
-string file = UFN(fd.GetPath());
+string file = U(fd.GetPath());
 int filterIndex = fd.GetFilterIndex();
 auto& encoder = *Encoder::encoders[filterIndex];
 app.saveEncode(app.playlist.current(), file, encoder);

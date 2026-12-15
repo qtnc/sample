@@ -3,6 +3,7 @@
 #include<winsock2.h>
 #endif
 #include "Encoder.hpp"
+#include "../common/WXWidgets.hpp"
 #include "../common/bass.h"
 #include "../common/bassenc.h"
 #include "../common/bassenc_flac.h"
@@ -24,7 +25,7 @@ return getOptions();
 
 virtual DWORD startEncoderFile (PlaylistItem& item, DWORD input, const std::string& file) final override {
 string options = getOptions(item);
-return BASS_Encode_FLAC_StartFile(input, const_cast<char*>(options.c_str()), BASS_ENCODE_AUTOFREE, const_cast<char*>(file.c_str()) );
+return BASS_Encode_FLAC_StartFile(input, reinterpret_cast<const char*>(W(options).c_str()), BASS_ENCODE_AUTOFREE | BASS_UNICODE, reinterpret_cast<const char*>(W(file).c_str()) );
 }
 
 virtual DWORD startEncoderStream (DWORD input) final override {

@@ -417,7 +417,7 @@ font.flags =
 | (dlg.lindecvol->GetValue()? BASS_MIDI_FONT_LINDECVOL :0)
 | (dlg.minfx->GetValue()? BASS_MIDI_FONT_MINFX :0)
 | (dlg.nofx->GetValue()? BASS_MIDI_FONT_NOFX:0);
-font.font = BASS_MIDI_FontInit( font.file.c_str(), font.flags);
+font.font = BASS_MIDI_FontInit(W(font.file).c_str(), font.flags | BASS_UNICODE);
 BASS_MIDI_FontSetVolume(font.font, font.volume);
 return true;
 }

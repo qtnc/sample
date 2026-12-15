@@ -85,7 +85,7 @@ return mixer;
 }
 
 virtual DWORD startEncoderFile (PlaylistItem& item, DWORD input, const std::string& file) final override {
-return BASS_Encode_Start(input, const_cast<char*>(file.c_str()), BASS_ENCODE_PCM | BASS_ENCODE_RF64 | BASS_ENCODE_DITHER | BASS_ENCODE_AUTOFREE | bits, nullptr, nullptr);
+return BASS_Encode_Start(input, reinterpret_cast<const char*>(W(file).c_str()), BASS_UNICODE | BASS_ENCODE_PCM | BASS_ENCODE_RF64 | BASS_ENCODE_DITHER | BASS_ENCODE_AUTOFREE | bits, nullptr, nullptr);
 }
 
 virtual DWORD startEncoderStream (DWORD input) final override {

@@ -126,7 +126,7 @@ lcInfo->SetItem(sel, 2, ted.GetValue());
 
 long long getFileSize (const string& filename) {
 if (filename.find("://")==string::npos) {
-wxFFile file(UFN(filename), "rb");
+wxFFile file(U(filename), "rb");
 return file.Length();
 }
 else return 0;

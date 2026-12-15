@@ -111,7 +111,7 @@ return getOptions();
 
 virtual DWORD startEncoderFile (PlaylistItem& item, DWORD input, const std::string& file) final override {
 string options = getOptions(item);
-return BASS_Encode_MP3_StartFile(input, const_cast<char*>(options.c_str()), BASS_ENCODE_AUTOFREE, const_cast<char*>(file.c_str()) );
+return BASS_Encode_MP3_StartFile(input, reinterpret_cast<const char*>(W(options).c_str()), BASS_ENCODE_AUTOFREE | BASS_UNICODE, reinterpret_cast<const char*>(W(file).c_str()) );
 }
 
 virtual DWORD startEncoderStream (DWORD input) final override {

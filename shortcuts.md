@@ -9,6 +9,10 @@
 - Ctrl+D: open directory
 - Ctrl+Shift+D: open directory and append
 
+- Ctrl+S: save current file as
+- Ctrl+Shift+S: save playlist as
+- Ctrl+Shift+E: convert playlist
+
 - Ctrl+P: play/pause
 - Ctrl+J: previous track
 - Ctrl+K: next track

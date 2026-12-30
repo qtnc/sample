@@ -20,6 +20,8 @@
 struct App;
 wxDECLARE_APP(App);
 
+enum class EncodeResult { Ok, Cancelled, LoadError, EncodeError, UnknownLength };
+
 struct App: wxApp {
 struct MainWindow* win = nullptr;
 struct WorkerThread* worker = nullptr;
@@ -84,7 +86,9 @@ void OnGlobalCharHook (struct wxKeyEvent& e);
 
 void openFileOrURL (const std::string& s);
 
-void saveEncode (struct PlaylistItem& item, const std::string& file, struct Encoder& enc);
+EncodeResult encodeFile (PlaylistItem& item, const std::string& file, struct Encoder& encoder, bool allowUnknownLength, const std::function<bool(double)>& onProgress);
+void saveEncode (const PlaylistItem& item, const std::string& file, struct Encoder& enc);
+void convertItems (const std::vector<PlaylistItem>& items, const std::shared_ptr<struct Encoder>& encoder, const wxString& outputDir);
 void startMix ();
 void stopMix ();
 void tryStopMix ();

@@ -662,31 +662,65 @@ if (mixHandle) plugCurStreamToMix(*this);
 if (win) win->OnTrackChanged();
 }
 
-void App::saveEncode (PlaylistItem& item, const std::string& file, Encoder& encoder) {
-auto& app = *this;
-worker->submit([=, &encoder, &item, &app](){
-println("Saving {}...", file);
+EncodeResult App::encodeFile (PlaylistItem& item, const std::string& file, Encoder& encoder, bool allowUnknownLength, const std::function<bool(double)>& onProgress) {
 DWORD source = loadFileOrURL(item.file, false, true);
-if (!source) return;
-source = encoder.transformSource(source);
-if (!source) return;
-const int bufferLength = 65536;
-DWORD encoderHandle = encoder.startEncoderFile(item, source, file);
-int read=0;
+if (!source) return EncodeResult::LoadError;
+// Length must be taken from the original source: a mixer doesn't know it
 QWORD length = BASS_ChannelGetLength(source, BASS_POS_BYTE);
-auto lastSlash = file.find_last_of("/\\");
-string sFile = file.substr(lastSlash==string::npos? 0 : lastSlash+1);
-unique_ptr<char[]> buffer = make_unique<char[]>(bufferLength);
-win->openProgress(format(translate("Saving"), sFile), format(translate("Saving"), sFile), 10000);
-for (QWORD count=0; count<length; ) {
-read = BASS_ChannelGetData(source, &buffer[0], bufferLength);
-if (read<0 || win->isProgressCancelled()) break;
-count += read;
-win->setProgressTitle(format(translate("SavingWP"), sFile, static_cast<int>(100.0 * count / length)));
-win->updateProgress(static_cast<int>(10000.0 * count / length));
+bool knownLength = length!=static_cast<QWORD>(-1) && length>0;
+if (!knownLength && !allowUnknownLength) {
+BASS_ChannelFree(source);
+return EncodeResult::UnknownLength;
 }
+DWORD input = encoder.transformSource(source);
+// Modules are HMUSIC and not HSTREAM, so BASS_StreamFree isn't enough
+finally freeSource([&](){ 
+if (input) BASS_ChannelFree(input);
+if (input!=source) BASS_ChannelFree(source);
+});
+if (!input) return EncodeResult::EncodeError;
+if (knownLength && input!=source) length = BASS_ChannelSeconds2Bytes(input, BASS_ChannelBytes2Seconds(source, length)) +1;
+DWORD encoderHandle = encoder.startEncoderFile(item, input, file);
+if (!encoderHandle) return EncodeResult::EncodeError;
+finally stopEncoder([&](){ BASS_Encode_Stop(encoderHandle); });
+const DWORD bufferLength = 65536;
+auto buffer = make_unique<char[]>(bufferLength);
+int emptyReads = 0;
+for (QWORD count=0; !knownLength || count<length; ) {
+DWORD read = BASS_ChannelGetData(input, &buffer[0], bufferLength);
+if (read==static_cast<DWORD>(-1)) {
+if (BASS_ErrorGetCode()==BASS_ERROR_ENDED) break;
+return EncodeResult::EncodeError;
+}
+if (!BASS_Encode_IsActive(encoderHandle)) return EncodeResult::EncodeError;
+if (read>0) emptyReads=0;
+else if (knownLength && ++emptyReads>=1000) return EncodeResult::EncodeError;
+else wxMilliSleep(5);
+count += read;
+if (!onProgress(knownLength? std::min(1.0, static_cast<double>(count) / length) : 0)) return EncodeResult::Cancelled;
+}
+return EncodeResult::Ok;
+}
+
+void App::saveEncode (const PlaylistItem& item0, const std::string& file, Encoder& encoder) {
+auto& app = *this;
+auto lastSlash = file.find_last_of("/\\");
+string sFile = U(UI(file.substr(lastSlash==string::npos? 0 : lastSlash+1)));
+win->openProgress(format(translate("Saving"), sFile), format(translate("Saving"), sFile), 10000);
+worker->submit([=, item=item0, &encoder, &app]()mutable{
+println("Saving {}...", file);
+int lastPercent = -1;
+auto result = encodeFile(item, file, encoder, true, [&](double progress){
+int percent = 100 * progress;
+if (percent!=lastPercent) win->setProgressTitle(format(translate("SavingWP"), sFile, percent));
+lastPercent = percent;
+win->updateProgress(std::min<int>(9999, 10000 * progress));
+return !win->isProgressCancelled();
+});
+RunEDT([=, &app](){
 win->closeProgress();
-BASS_StreamFree(source);
+if (result!=EncodeResult::Ok && result!=EncodeResult::Cancelled) wxMessageBox(U(format(translate("SaveError"), sFile)), U(translate("SaveFileDlg")), wxICON_ERROR | wxOK, win);
+});
 });}
 
 void App::startMix () {

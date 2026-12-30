@@ -168,6 +168,7 @@ BASS_MusicFree(stream);
 }
 
 void PlaylistWindow::OnIndexAll () {
+if (app.win->progressDialog) { wxBell(); return; } // Another long operation is already running
 int n = app.playlist.size();
 app.win->openProgress(format(translate("IndexingDlg"), 0), format(translate("IndexingMsg"), 0, n, 0), n);
 app.worker->submit([=]()mutable{

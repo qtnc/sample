@@ -80,10 +80,16 @@ bool existing = wxFile::Exists(filename);
 if (existing) re = wxMsgCatalog::CreateFromFile( U(filename), domain );
 return re;
 }
-     virtual wxArrayString GetAvailableTranslations(const wxString& domain) const final override {
-vector<string> langs = { "fr", "en", "it", "es", "pt", "de", "ru" };
+// Only report catalogs which really exist: wxTranslations::AddStdCatalog first looks for wxstd-X.Y, and falls back to wxstd only if nothing is available for it
+virtual wxArrayString GetAvailableTranslations(const wxString& domain) const final override {
+wxString langDir = wxFileName(wxStandardPaths::Get().GetExecutablePath()).GetPath() + "/lang";
 wxArrayString v;
-for (auto& s: langs) v.push_back(s);
+if (!wxDir::Exists(langDir)) return v;
+wxDir dir(langDir);
+wxString prefix = domain + "_", name;
+if (dir.IsOpened() && dir.GetFirst(&name, prefix + "*.mo", wxDIR_FILES)) do {
+v.push_back(wxFileName(name).GetName().Mid(prefix.length()));
+} while(dir.GetNext(&name));
 return v;
 }};
 

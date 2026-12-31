@@ -3,6 +3,7 @@
 #include "App.hpp"
 #include "WorkerThread.hpp"
 #include "PlaylistWindow.hpp"
+#include "PlaylistListView.hpp"
 #include "LevelsWindow.hpp"
 #include "MIDIWindow.hpp"
 #include "ItemInfoDlg.hpp"
@@ -10,6 +11,7 @@
 #include "../encoder/Encoder.hpp"
 #include "../caster/Caster.hpp"
 #include "CastStreamDlg.hpp"
+#include "ConvertDlg.hpp"
 #include "../common/WXWidgets.hpp"
 #include <wx/listctrl.h>
 #include <wx/thread.h>
@@ -132,6 +134,7 @@ fileMenu->AppendSubMenu(appendMenu, U(translate("AppendSubMenu")));
 fileMenu->Append(IDM_SHOWINFO, U(translate("FileProperties")));
 fileMenu->Append(IDM_SAVE, U(translate("SaveFileAs")));
 fileMenu->Append(IDM_SAVEPLAYLIST, U(translate("SavePlaylistAs")));
+fileMenu->Append(IDM_CONVERTPLAYLIST, U(translate("ConvertPlaylist")));
 fileMenu->Append(wxID_EXIT, U(translate("Exit")));
 mediaMenu->Append(IDM_PLAYPAUSE, U(translate("PlayPause")));
 mediaMenu->Append(IDM_PREVTRACK, U(translate("PreviousTrack")));
@@ -199,6 +202,7 @@ Bind(wxEVT_MENU, &MainWindow::OnMic2Change, this, IDM_MIC2);
 Bind(wxEVT_MENU, &MainWindow::OnToggleEffect, this, IDM_EFFECT, IDM_EFFECT+app.effects.size());
 Bind(wxEVT_MENU, &MainWindow::OnSaveDlg, this, IDM_SAVE);
 Bind(wxEVT_MENU, &MainWindow::OnSavePlaylistDlg, this, IDM_SAVEPLAYLIST);
+Bind(wxEVT_MENU, &MainWindow::OnConvertPlaylistDlg, this, IDM_CONVERTPLAYLIST);
 Bind(wxEVT_MENU, &MainWindow::OnShowPlaylist, this, IDM_SHOWPLAYLIST);
 Bind(wxEVT_MENU, &MainWindow::OnShowLevels, this, IDM_SHOWLEVELS);
 Bind(wxEVT_MENU, &MainWindow::OnShowMIDIWindow, this, IDM_SHOWMIDI);
@@ -259,13 +263,14 @@ return result==wxID_NONE? -1 : result -1;
 }
 
 void MainWindow::openProgress (const std::string& title, const std::string& message, int maxValue) {
-RunEDT([=](){
 progressCancelled=false;
+RunEDT([=](){
 progressDialog = new wxProgressDialog(U(title), U(message), maxValue, this, wxPD_CAN_ABORT | wxPD_AUTO_HIDE | wxPD_SMOOTH | wxPD_ELAPSED_TIME | wxPD_ESTIMATED_TIME | wxPD_REMAINING_TIME);
 });
 }
 
 void MainWindow::closeProgress () {
+if (!progressDialog) return;
 progressDialog->Destroy();
 progressDialog=nullptr;
 wxWakeUpIdle();
@@ -299,11 +304,11 @@ void MainWindow::OnProgress (wxThreadEvent& e) {
 switch(e.GetId()) {
 case 9999: {
 int value = e.GetInt();
-if (progressDialog) progressCancelled = !progressDialog->Update(value);
+if (progressDialog && !progressDialog->Update(value)) progressCancelled = true;
 }break;
 case 9998: {
 wxString value = e.GetString();
-if (progressDialog) progressCancelled = !progressDialog->Update(progressDialog->GetValue(), value);
+if (progressDialog && !progressDialog->Update(progressDialog->GetValue(), value)) progressCancelled = true;
 }break;
 case 9997: {
 int value = e.GetInt();
@@ -478,6 +483,7 @@ app.playlist.format = format;
 }
 
 void MainWindow::OnSaveDlg (wxCommandEvent& e) {
+if (app.playlist.curIndex<0 || app.playlist.curIndex>=app.playlist.size()) return;
 vector<string> filters;
 if (!Encoder::encoders.size()) encAddAll();
 for (auto& encoder: Encoder::encoders) {
@@ -491,6 +497,24 @@ string file = U(fd.GetPath());
 int filterIndex = fd.GetFilterIndex();
 auto& encoder = *Encoder::encoders[filterIndex];
 app.saveEncode(app.playlist.current(), file, encoder);
+}
+
+void MainWindow::OnConvertPlaylistDlg (wxCommandEvent& e) {
+showConvertDialog(this);
+}
+
+void MainWindow::showConvertDialog (wxWindow* parent) {
+if (progressDialog) { wxBell(); return; } // Another long operation is already running
+if (!app.playlist.size()) {
+wxMessageBox(U(translate("ConvertEmpty")), U(translate("ConvertDlg")), wxICON_INFORMATION | wxOK, parent);
+return;
+}
+// Start with the same items as those currently shown in the playlist window
+wxString filter;
+if (playlistWindow && playlistWindow->IsVisible()) filter = playlistWindow->tfFilter->GetValue();
+ConvertDlg dlg(app, parent, filter);
+if (wxID_OK!=dlg.ShowModal()) return;
+app.convertItems(dlg.getSelectedItems(), dlg.getEncoder(), dlg.getOutputDir(), dlg.getExistingPolicy(), parent);
 }
 
 void MainWindow::OnAboutDlg (wxCommandEvent& e) {

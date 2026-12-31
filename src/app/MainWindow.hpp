@@ -1,6 +1,7 @@
 #ifndef _____MAIN_WINDOW_0
 #define _____MAIN_WINDOW_0
 #include "../common/WXWidgets.hpp"
+#include<atomic>
 
 struct MainWindow: wxFrame {
 struct App& app;
@@ -16,7 +17,7 @@ struct PlaylistWindow* playlistWindow = nullptr;
 struct LevelsWindow* levelsWindow = nullptr;
 struct MIDIWindow* midiWindow = nullptr;
 struct wxProgressDialog* progressDialog = nullptr;
-bool progressCancelled=false;
+std::atomic<bool> progressCancelled{false};
 std::function<void()> timerFunc = nullptr;
 int statusDisplayModes[6] = {0};
 
@@ -91,6 +92,8 @@ void OnPreferencesDlg (wxCommandEvent& e);
 void OnAboutDlg (wxCommandEvent& e);
 void OnSaveDlg (wxCommandEvent& e);
 void OnSavePlaylistDlg (wxCommandEvent& e);
+void OnConvertPlaylistDlg (wxCommandEvent& e);
+void showConvertDialog (wxWindow* parent);
 
 void OnOpenFile (wxCommandEvent& e);
 void OnAppendFile (wxCommandEvent& e);

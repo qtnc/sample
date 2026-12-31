@@ -9,6 +9,10 @@
 - Ctrl+D: open directory
 - Ctrl+Shift+D: open directory and append
 
+- Ctrl+S: save current file as
+- Ctrl+Shift+S: save playlist as
+- Ctrl+Shift+E: convert playlist
+
 - Ctrl+P: play/pause
 - Ctrl+J: previous track
 - Ctrl+K: next track
@@ -47,6 +51,11 @@ M, N, 0-9 are currently unassigned
 - F8: play/pause preview
 - F6/F7: seek preview 5 seconds 
 - F11/F12: adjust preview volume
+
+## Convert playlist dialog (list of items)
+- Space: check/uncheck selected item
+- Ctrl+A: check all shown items
+- Ctrl+I: invert checked state of all shown items
 
 ## Open file dialog
 - F8: play/pause preview

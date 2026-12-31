@@ -34,7 +34,7 @@ wxString sBitrates[bitrates.size()], sVbr[5], sModes[2] = { U(translate("MP3CBR"
 for (int i=0; i<5; i++) sVbr[i] = U(format("VBR Level {}", i+1));
 for (int i=0, n=bitrates.size(); i<n; i++) sBitrates[i] = U(format("{}kbps", bitrates[i]));
 auto lblMode = new wxStaticText(this, wxID_ANY, U(translate("MP3Mode")) );
-cbMode = new wxComboBox(this, 501, wxEmptyString, wxDefaultPosition, wxDefaultSize, 3, sModes, wxCB_DROPDOWN | wxCB_READONLY);
+cbMode = new wxComboBox(this, 501, wxEmptyString, wxDefaultPosition, wxDefaultSize, 2, sModes, wxCB_DROPDOWN | wxCB_READONLY);
 auto lblBitrate = new wxStaticText(this, wxID_ANY, U(translate("lblBitrate")) );
 cbBitrate = new wxComboBox(this, 504, wxEmptyString, wxDefaultPosition, wxDefaultSize, bitrates.size(), sBitrates, wxCB_DROPDOWN | wxCB_READONLY);
 auto lblVbr = new wxStaticText(this, wxID_ANY, U(translate("Quality")) );

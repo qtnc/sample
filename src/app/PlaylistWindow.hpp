@@ -5,17 +5,13 @@
 struct PlaylistWindow: wxDialog {
 struct App& app;
 struct wxTextCtrl* tfFilter;
-struct wxListView* lcList;
+struct PlaylistListView* lcList;
 struct wxStatusBar* status;
-
-std::string input = "";
-long lastInputTime=0;
 
 PlaylistWindow (App& app);
 void onItemClick ();
 void OnItemSelect ();
 void OnListKeyDown (wxKeyEvent& e);
-void OnListKeyChar (wxKeyEvent& e);
 void OnContextMenu (wxContextMenuEvent& e);
 void OnCloseRequest ();
 void OnFileProperties ();

@@ -3,6 +3,7 @@
 #include "App.hpp"
 #include "WorkerThread.hpp"
 #include "PlaylistWindow.hpp"
+#include "PlaylistListView.hpp"
 #include "LevelsWindow.hpp"
 #include "MIDIWindow.hpp"
 #include "ItemInfoDlg.hpp"
@@ -499,15 +500,21 @@ app.saveEncode(app.playlist.current(), file, encoder);
 }
 
 void MainWindow::OnConvertPlaylistDlg (wxCommandEvent& e) {
+showConvertDialog(this);
+}
+
+void MainWindow::showConvertDialog (wxWindow* parent) {
+if (progressDialog) { wxBell(); return; } // Another long operation is already running
 if (!app.playlist.size()) {
-wxMessageBox(U(translate("ConvertEmpty")), U(translate("ConvertDlg")), wxICON_INFORMATION | wxOK, this);
+wxMessageBox(U(translate("ConvertEmpty")), U(translate("ConvertDlg")), wxICON_INFORMATION | wxOK, parent);
 return;
 }
-ConvertDlg dlg(app, this);
+// Start with the same items as those currently shown in the playlist window
+wxString filter;
+if (playlistWindow && playlistWindow->IsVisible()) filter = playlistWindow->tfFilter->GetValue();
+ConvertDlg dlg(app, parent, filter);
 if (wxID_OK!=dlg.ShowModal()) return;
-vector<PlaylistItem> items;
-for (auto& item: app.playlist.items) items.push_back(*item);
-app.convertItems(items, dlg.getEncoder(), dlg.getOutputDir());
+app.convertItems(dlg.getSelectedItems(), dlg.getEncoder(), dlg.getOutputDir(), dlg.getExistingPolicy(), parent);
 }
 
 void MainWindow::OnAboutDlg (wxCommandEvent& e) {

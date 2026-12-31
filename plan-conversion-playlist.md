@@ -2,7 +2,7 @@
 
 Étude faite par lecture du code (commit `dce6bd2`). Rien n'a été compilé ni exécuté, et aucun fichier source n'a été modifié. Les points marqués « à confirmer » demandent un essai réel.
 
-**État au 30 décembre 2026 :** la proposition A est réalisée (étapes 1 à 3, menu, textes, correctif AAC), avec une première boîte `ConvertDlg` limitée au format et au dossier. Le bug de libération des modules (3.1) est confirmé et corrigé. Reste pour la proposition B : la liste à cocher, le choix quand un fichier existe déjà, et l'accès depuis la fenêtre de playlist.
+**État au 30 décembre 2026 :** la proposition A est réalisée (étapes 1 à 3, menu, textes, correctif AAC), avec une première boîte `ConvertDlg` limitée au format et au dossier. Le bug de libération des modules (3.1) est confirmé et corrigé. Pour la proposition B, la liste à cocher et son filtre rapide sont réalisés (31 décembre 2026) : la liste est partagée avec la fenêtre de playlist (`PlaylistListView`), et seuls les éléments à la fois affichés et cochés sont convertis. Le choix quand un fichier existe déjà et l'accès depuis le menu contextuel de la fenêtre de playlist sont réalisés aussi : la proposition B est complète.
 
 ## 1. Verdict
 

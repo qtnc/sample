@@ -44,11 +44,11 @@ if (name.empty()) name = "audio";
 return name;
 }
 
-// Never overwrite anything: neither a source, nor another output file having the same name
-static wxString getFreeOutputPath (const wxString& dir, const wxString& baseName, const wxString& extension) {
-wxString path = wxFileName(dir, baseName + "." + extension).GetFullPath();
-for (int i=2; wxFileExists(path) || wxDirExists(path); i++) path = wxFileName(dir, wxString::Format("%s (%d).%s", baseName, i, extension)).GetFullPath();
-return path;
+// Form of a path suitable for comparison
+static wxString getPathKey (const wxString& path) {
+wxFileName fn(path);
+fn.MakeAbsolute();
+return fn.GetLongPath().Lower();
 }
 
 // BASS and the encoders take ANSI file names, but UFN silently falls back to UTF-8 (wxConvWhateverWorks); use the short path if the name can't be represented that way
@@ -82,7 +82,56 @@ println("Couldn't expand {}: {}", file, e.what());
 return items;
 }
 
-void App::convertItems (const vector<PlaylistItem>& items, const shared_ptr<Encoder>& encoder, const wxString& outputDir) {
+// Directories and playlists of the batch may not have been expanded yet, so look inside them as well
+static void collectSources (const string& file, set<wxString>& sources, int depth) {
+wxString path = UI(file);
+bool isDir = wxDirExists(path);
+if (!isDir && !wxFileExists(path)) return; // URL or archive entry
+if (!sources.insert(getPathKey(path)).second || depth<=0) return;
+// Checking if a file is a playlist may read it completely, and playlists are never that big
+const wxULongLong maxPlaylistSize = 4<<20;
+if (!isDir && wxFileName::GetSize(path)>maxPlaylistSize) return;
+for (auto& child: expandItem(file)) collectSources(child.file, sources, depth -1);
+}
+
+// Decides where to write output files
+struct OutputChooser {
+wxString dir, extension;
+ExistingFilePolicy policy;
+const vector<PlaylistItem>& items;
+int maxDepth;
+set<wxString> used = {}; // Names already taken by an item of this batch
+set<wxString> sources = {};
+bool sourcesCollected = false;
+
+bool isSource (const wxString& key) {
+if (!sourcesCollected) for (auto& item: items) collectSources(item.file, sources, maxDepth);
+sourcesCollected = true;
+return sources.count(key);
+}
+
+// Two items of the batch having the same name are always numbered, and a source is never replaced, regardless of the policy
+// skip is set if the item has to be skipped because the file already exists
+wxString choose (const wxString& baseName, bool& skip) {
+skip = false;
+for (int i=1; ; i++) {
+wxString name = i>1? wxString::Format("%s (%d).%s", baseName, i, extension) : baseName + "." + extension;
+wxString path = wxFileName(dir, name).GetFullPath();
+wxString key = getPathKey(path);
+if (used.count(key) || wxDirExists(path)) continue;
+if (!wxFileExists(path)) return path;
+if (policy==ExistingFilePolicy::Skip) { skip=true; return path; }
+if (policy==ExistingFilePolicy::Replace && !isSource(key)) return path;
+}}
+
+void markUsed (const wxString& path) { used.insert(getPathKey(path)); }
+};
+
+static bool moveFile (const wxString& from, const wxString& to, bool overwrite) {
+return MoveFileExW(from.wc_str(), to.wc_str(), MOVEFILE_COPY_ALLOWED | (overwrite? MOVEFILE_REPLACE_EXISTING : 0));
+}
+
+void App::convertItems (const vector<PlaylistItem>& items, const shared_ptr<Encoder>& encoder, const wxString& outputDir, ExistingFilePolicy existingPolicy, wxWindow* parent) {
 auto& app = *this;
 // These lists are lazily created and not protected, so make sure it's done before starting
 Playlist::initFormats();
@@ -94,6 +143,7 @@ const int maxDepth = 8;
 vector<ConvertEntry> entries;
 for (auto& item: items) entries.push_back({ item, 0 });
 set<string> expanded;
+OutputChooser output { outputDir, U(encoder->extension), existingPolicy, items, maxDepth };
 vector<string> problems;
 int converted=0, skipped=0, failed=0, lastPercent=-1;
 bool cancelled = false;
@@ -109,6 +159,23 @@ win->setProgressText(format(translate("ConvertProgressMsg"), i+1, entries.size()
 println("Converting {}...", entry.item.file);
 PlaylistItem source = entry.item;
 source.file = getNativeSource(source.file);
+const wxString baseName = getOutputBaseName(entry.item.file);
+auto skipExisting = [&](const wxString& path){
+output.markUsed(path);
+skipped++;
+problems.push_back(format("{} ({})", name, translate("ConvertExists")));
+};
+bool exists = false;
+wxString outputPath = output.choose(baseName, exists);
+if (exists) {
+// Avoid encoding for nothing, but folders, archives and playlists still have to be expanded
+DWORD stream = loadFileOrURL(source.file, false, true);
+if (stream) {
+BASS_ChannelFree(stream);
+skipExisting(outputPath);
+win->updateProgress(std::min<int>(1000 * entries.size() -1, 1000 * (i+1)));
+continue;
+}}
 auto result = encodeFile(source, tmpFile, *encoder, false, [&](double progress){
 double total = (i + progress) / entries.size();
 int percent = 100 * total;
@@ -117,7 +184,19 @@ lastPercent = percent;
 win->updateProgress(std::min<int>(1000 * entries.size() -1, 1000 * (i + progress)));
 return !win->isProgressCancelled();
 });
-if (result==EncodeResult::Ok && !wxRenameFile(wxTmpFile, getFreeOutputPath(outputDir, getOutputBaseName(entry.item.file), U(encoder->extension)), false)) result = EncodeResult::EncodeError;
+bool writeError = false;
+if (result==EncodeResult::Ok) {
+outputPath = output.choose(baseName, exists); // Something may have changed during encoding
+if (exists) {
+wxRemoveFile(wxTmpFile);
+skipExisting(outputPath);
+continue;
+}
+if (moveFile(wxTmpFile, outputPath, existingPolicy==ExistingFilePolicy::Replace)) output.markUsed(outputPath);
+else {
+writeError = true;
+result = EncodeResult::EncodeError;
+}}
 if (result!=EncodeResult::Ok && wxFileExists(wxTmpFile)) wxRemoveFile(wxTmpFile);
 if (result==EncodeResult::LoadError && entry.depth<maxDepth && expanded.insert(entry.item.file).second) {
 auto children = expandItem(entry.item.file);
@@ -149,7 +228,7 @@ problems.push_back(format("{} ({})", name, translate("ConvertUnreadable")));
 break;
 case EncodeResult::EncodeError:
 failed++;
-problems.push_back(format("{} ({})", name, translate("ConvertEncodeError")));
+problems.push_back(format("{} ({})", name, writeError? translate("ConvertWriteError") : translate("ConvertEncodeError")));
 break;
 }}
 
@@ -161,7 +240,7 @@ if (problems.size()>maxProblems) report += "\n" + format(translate("ConvertMore"
 println("{}", report);
 RunEDT([=, &app](){
 win->closeProgress();
-wxMessageBox(U(report), U(translate("ConvertDlg")), (failed? wxICON_WARNING : wxICON_INFORMATION) | wxOK, win);
+wxMessageBox(U(report), U(translate("ConvertDlg")), (failed? wxICON_WARNING : wxICON_INFORMATION) | wxOK, parent->IsShown()? parent : win);
 });
 });
 }

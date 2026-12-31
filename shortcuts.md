@@ -52,6 +52,11 @@ M, N, 0-9 are currently unassigned
 - F6/F7: seek preview 5 seconds 
 - F11/F12: adjust preview volume
 
+## Convert playlist dialog (list of items)
+- Space: check/uncheck selected item
+- Ctrl+A: check all shown items
+- Ctrl+I: invert checked state of all shown items
+
 ## Open file dialog
 - F8: play/pause preview
 - F6/F7: seek preview 5 seconds 

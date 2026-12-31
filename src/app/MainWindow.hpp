@@ -93,6 +93,7 @@ void OnAboutDlg (wxCommandEvent& e);
 void OnSaveDlg (wxCommandEvent& e);
 void OnSavePlaylistDlg (wxCommandEvent& e);
 void OnConvertPlaylistDlg (wxCommandEvent& e);
+void showConvertDialog (wxWindow* parent);
 
 void OnOpenFile (wxCommandEvent& e);
 void OnAppendFile (wxCommandEvent& e);

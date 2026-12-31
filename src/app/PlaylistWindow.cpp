@@ -1,5 +1,6 @@
 #include<algorithm>
 #include "PlaylistWindow.hpp"
+#include "PlaylistListView.hpp"
 #include "App.hpp"
 #include "MainWindow.hpp"
 #include "WorkerThread.hpp"
@@ -22,7 +23,7 @@ app(app)
 auto lblFilter = new wxStaticText(this, wxID_ANY, U(translate("QuickFilter")), wxPoint(-2, -2), wxSize(1, 1) );
 tfFilter = new wxTextCtrl(this, 500, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
 auto lblPlaylist = new wxStaticText(this, wxID_ANY, U(translate("PlaylistLbl")), wxPoint(-2, -2), wxSize(1, 1) );
-lcList = new wxListView(this, 501, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
+lcList = new PlaylistListView(app, this, 501, app.playlist);
 status = new wxStatusBar(this, 505, 0, wxEmptyString);
 
 auto sizer = new wxBoxSizer(wxVERTICAL);
@@ -40,7 +41,6 @@ lcList->Bind(wxEVT_LIST_ITEM_ACTIVATED, [&](auto& e){ onItemClick(); });
 lcList->Bind(wxEVT_LIST_ITEM_SELECTED, [&](auto& e){ OnItemSelect();  e.Skip(); });
 lcList->Bind(wxEVT_KILL_FOCUS, [&](auto&e){ app.stopPreview(); e.Skip(); });
 lcList->Bind(wxEVT_CHAR_HOOK, &PlaylistWindow::OnListKeyDown, this);
-lcList->Bind(wxEVT_CHAR, &PlaylistWindow::OnListKeyChar, this);
 lcList->Bind(wxEVT_CONTEXT_MENU, &PlaylistWindow::OnContextMenu, this);
 Bind(wxEVT_ACTIVATE, [&](auto& e){ updateList(); });
 lcList->SetFocus();
@@ -62,6 +62,7 @@ menu.Append(++i, U(translate("MoveDown")), wxEmptyString, wxITEM_NORMAL);
 menu.AppendSubMenu(sortMenu, U(translate("Sort")), wxEmptyString);
 menu.Append(++i, U(translate("FileProperties")), wxEmptyString, wxITEM_NORMAL);
 menu.Append(++i, U(translate("IndexAll")), wxEmptyString, wxITEM_NORMAL);
+menu.Append(++i, U(translate("ConvertPlaylist")).BeforeFirst('\t'), wxEmptyString, wxITEM_NORMAL); // The shortcut only works in the main window
 menu.Append(++i, U(translate("Close")), wxEmptyString, wxITEM_NORMAL);
 sortMenu->Append(++i, U(translate("SortByTitle")), wxEmptyString, wxITEM_NORMAL);
 sortMenu->Append(++i, U(translate("SortByFile")), wxEmptyString, wxITEM_NORMAL);
@@ -74,6 +75,7 @@ vector<function<void(PlaylistWindow&)>> actions = {
 &PlaylistWindow::OnMoveDown,
 &PlaylistWindow::OnFileProperties,
 &PlaylistWindow::OnIndexAll,
+[](auto& pw){ pw.app.win->showConvertDialog(&pw); },
 &PlaylistWindow::OnCloseRequest,
 #define SORT(F) [](auto&pw)mutable{ pw.app.playlist.sort([](const shared_ptr<PlaylistItem>& a, const shared_ptr<PlaylistItem>& b){ F; }); pw.app.win->OnTrackChanged(); }
 SORT( return a->title < b->title ),
@@ -209,26 +211,6 @@ else if (mod==wxMOD_NONE && key==WXK_F12 && app.curPreviewStream) app.changePrev
 else e.Skip();
 }
 
-void PlaylistWindow::OnListKeyChar (wxKeyEvent& e) {
-wxChar ch[2] = {0,0};
-ch[0] = e.GetUnicodeKey();
-if (ch[0]<=32) { e.Skip(); return; }
-long time = e.GetTimestamp();
-if (time-lastInputTime>600) input.clear();
-lastInputTime=time;
-input += U(ch);
-int selection = lcList->GetFirstSelected(), len = lcList->GetItemCount();
-for (int i=input.size()>1?0:1; i<len; i++) {
-int indexInList = (selection + i)%len;
-int index = lcList->GetItemData(indexInList);
-if (app.playlist[index].match(input, index)) {
-selection=indexInList;
-break;
-}}
-lcList->Select(selection);
-lcList->Focus(selection);
-}
-
 void PlaylistWindow::OnFilterTextChange (wxCommandEvent& e) {
 app.win->setTimeout(1000, [&](){ updateList(); });
 }
@@ -251,36 +233,7 @@ app.playPreview(item->file);
 }
 
 void PlaylistWindow::updateList () {
-string filter = U(tfFilter->GetValue());
-int totalTime = 0;
-int selection = lcList->GetFirstSelected(), newSelection = wxNOT_FOUND;
-if (selection>=0) selection = lcList->GetItemData(selection);
-else selection = app.playlist.curIndex;
-lcList->Freeze();
-lcList->ClearAll();
-lcList->AppendColumn(wxEmptyString);
-lcList->AppendColumn(U(translate("hdr_pos")));
-lcList->AppendColumn(U(translate("hdr_title")));
-lcList->AppendColumn(U(translate("hdr_length")), wxLIST_FORMAT_RIGHT);
-for (int i=0, k=0, n=app.playlist.size(); i<n; i++) {
-auto& item = app.playlist[i];
-if (filter.size() && !item.match(filter)) continue;
-if (item.length>0) totalTime += item.length;
-auto lastSlash = item.file.find_last_of("/\\");
-string sFile = item.file.substr(lastSlash==string::npos? 0 : lastSlash+1);
-string sTitle = item.title.size()? item.title : sFile;
-string sLength = item.length>0? formatTime(item.length) : translate("Unknown");
-lcList->InsertItem(k, wxEmptyString);
-lcList->SetItem(k, 1, U(format("{}.", i+1)));
-lcList->SetItem(k, 2, U(sTitle));
-lcList->SetItem(k, 3, U(sLength));
-lcList->SetItemData(k, i);
-if (selection==i) newSelection=k;
-k++;
-}
-lcList->Thaw();
-lcList->Select(newSelection);
-lcList->Focus(newSelection);
+int totalTime = lcList->fill(U(tfFilter->GetValue()));
 status->SetStatusText(U(format(translate("PlNFiles"), lcList->GetItemCount() )), 0);
 status->SetStatusText(U(formatTime(totalTime)), 1);
 }

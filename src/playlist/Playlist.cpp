@@ -23,8 +23,9 @@ static vector<pair<string,string>> replacements = {
 };
 static regex specials("[\\[\\]\\(\\)\\{\\}\\\\+$^]");
 string s = s0;
-for (auto& p: replacements) replace_all(s, p.first, p.second);
+// Special characters first, otherwise backslashes added by the replacements would be escaped again
 s = regex_replace(s, specials, "\\$0");
+for (auto& p: replacements) replace_all(s, p.first, p.second);
 return regex(s, regex::icase);
 }
 
